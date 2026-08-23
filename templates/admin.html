@@ -280,6 +280,33 @@
                 <button class="btn" style="background: rgba(255,255,255,0.1); color: white;" onclick="document.getElementById('edit-booking-modal').classList.remove('show')">Cancel</button>
             </div>
         </div>
+<!-- Guard Reassign Slot Modal -->
+<div id="admin-reassign-modal" class="modal">
+    <div class="modal-content receipt-card" style="text-align: left; background: var(--panel-bg); color: #fff; border: 1px solid var(--border-color); max-width: 450px;">
+        <h2 style="font-size: 1.4rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem; margin-bottom: 1.25rem;">
+            <i class="fa-solid fa-arrows-rotate text-gold"></i> Guard Override: Relocate Slot
+        </h2>
+        <input type="hidden" id="admin-reassign-vehicle">
+        <input type="hidden" id="admin-reassign-old-slot">
+        
+        <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <div style="background: rgba(255,255,255,0.05); padding: 1rem; border-radius: 12px;">
+                <div style="font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase;">Vehicle Plate</div>
+                <strong id="admin-reassign-plate-label" style="font-size: 1.2rem; color: var(--accent-blue); font-family: monospace;">--</strong>
+                <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px;">Currently Assigned: <span id="admin-reassign-old-label" style="color: #fff; font-weight: bold;">--</span></div>
+            </div>
+            
+            <div>
+                <label style="color: var(--text-secondary); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; margin-bottom: 6px; display: block;">Select Actual Parked Slot (Free Slots)</label>
+                <select id="admin-reassign-new-slot-select" class="input-clean" style="background: rgba(0,0,0,0.4); color: white; border: 1px solid var(--border-color); padding: 0.8rem; border-radius: 8px; width: 100%;">
+                </select>
+            </div>
+            
+            <div style="display: flex; gap: 1rem; margin-top: 0.5rem;">
+                <button class="btn btn-primary" style="flex: 1;" onclick="submitAdminReassign()">Confirm Relocation</button>
+                <button class="btn" style="background: rgba(255,255,255,0.1); color: white;" onclick="document.getElementById('admin-reassign-modal').classList.remove('show')">Cancel</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -483,7 +510,7 @@ function renderAdminGrid() {
             div.innerHTML += `<div class="vehicle-tag" style="background: rgba(0,0,0,0.5); border-radius: 4px; padding: 2px 4px; font-size: 0.7rem; font-family: monospace;">${slot.vehicle_number}</div>`;
             if(isOvertime) div.innerHTML += `<div style="position: absolute; top: -5px; right: -5px; color: var(--accent-red); font-size: 1.2rem;"><i class="fa-solid fa-triangle-exclamation"></i></div>`;
             div.style.cursor = 'pointer';
-            div.onclick = () => confirmExit(slot.id, slot.user_name);
+            div.onclick = () => openAdminSlotOptions(slot.id, slot.vehicle_number, slot.user_name);
         } else {
             if (isEv) {
                 div.innerHTML += `<i class="fa-solid fa-charging-station text-green" style="font-size: 1.4rem; opacity: 0.9; display:block; text-align:center; margin-top:4px;" title="EV Fast Charger Ready"></i>`;
@@ -660,6 +687,61 @@ function simulateWeather() {
     document.getElementById('weather-icon').innerHTML = w.icon + ' <span id="weather-temp">' + w.temp + '°C</span>';
 }
 setInterval(simulateWeather, 300000); // 5 mins
+
+function openAdminSlotOptions(slotId, vehicleNumber, userName) {
+    if (!vehicleNumber) return;
+    openAdminReassignModal(slotId, vehicleNumber);
+}
+
+function openAdminReassignModal(oldSlotId, vehicleNumber) {
+    document.getElementById('admin-reassign-vehicle').value = vehicleNumber;
+    document.getElementById('admin-reassign-old-slot').value = oldSlotId;
+    document.getElementById('admin-reassign-plate-label').innerText = vehicleNumber;
+    document.getElementById('admin-reassign-old-label').innerText = `#${oldSlotId}`;
+    
+    const select = document.getElementById('admin-reassign-new-slot-select');
+    select.innerHTML = '';
+    
+    const freeSlots = globalSlotsCache.filter(s => s.status === 'free');
+    if (freeSlots.length === 0) {
+        showToast("No free slots available for relocation", "error");
+        return;
+    }
+    
+    freeSlots.forEach(s => {
+        const evLabel = s.is_ev ? ' ⚡ (EV Charger)' : '';
+        select.innerHTML += `<option value="${s.id}">Slot #${s.id}${evLabel}</option>`;
+    });
+    
+    document.getElementById('admin-reassign-modal').classList.add('show');
+}
+
+async function submitAdminReassign() {
+    const vehicle = document.getElementById('admin-reassign-vehicle').value;
+    const newSlotId = document.getElementById('admin-reassign-new-slot-select').value;
+    if (!vehicle || !newSlotId) return;
+    
+    loader.classList.remove('hidden');
+    try {
+        const res = await fetch('/api/reassign_slot', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ vehicle: vehicle, new_slot_id: newSlotId, facility_id: currentFac })
+        });
+        const data = await res.json();
+        loader.classList.add('hidden');
+        document.getElementById('admin-reassign-modal').classList.remove('show');
+        if (data.status === 'success') {
+            showToast(data.message, 'success');
+            loadData();
+        } else {
+            showToast(data.message, 'error');
+        }
+    } catch(e) {
+        loader.classList.add('hidden');
+        showToast("Reassignment failed", "error");
+    }
+}
 
 function confirmExit(slotId, user) {
     if(confirm(`Initiate secure gate release protocol for ${user} (Sector ${slotId})?`)) {

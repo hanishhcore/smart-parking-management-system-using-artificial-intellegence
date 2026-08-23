@@ -811,6 +811,70 @@ def export_records():
         headers={"Content-disposition": f"attachment; filename=parking_records_{facility_id}_{datetime.datetime.now().strftime('%Y%m%d')}.csv"}
     )
 
+@app.route("/api/reassign_slot", methods=["POST"])
+def reassign_slot():
+    """Driver Self-Correction & Security Guard Override Endpoint for slot relocation."""
+    vehicle = request.json.get("vehicle")
+    new_slot_id = request.json.get("new_slot_id")
+    facility_id = request.json.get("facility_id", "srm")
+
+    if not vehicle or not new_slot_id:
+        return jsonify({"status": "error", "message": "Vehicle and new slot ID are required"}), 400
+
+    vehicle = vehicle.replace(" ", "").upper()
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    # Find active parking session
+    cursor.execute("""
+        SELECT * FROM parking_records 
+        WHERE vehicle_number=? AND exit_time IS NULL AND facility_id=?
+    """, (vehicle, facility_id))
+    record = cursor.fetchone()
+
+    if not record:
+        conn.close()
+        return jsonify({"status": "error", "message": f"No active parking session found for plate {vehicle}."}), 404
+
+    old_slot_id = record["slot_id"]
+    if old_slot_id == new_slot_id:
+        conn.close()
+        return jsonify({"status": "error", "message": "Vehicle is already assigned to this slot."}), 400
+
+    # Verify target slot exists and is free
+    cursor.execute("SELECT * FROM parking_slots WHERE id=? AND facility_id=?", (new_slot_id, facility_id))
+    target_slot = cursor.fetchone()
+    if not target_slot or target_slot["status"] != "free":
+        conn.close()
+        return jsonify({"status": "error", "message": f"Target Slot #{new_slot_id} is unavailable or occupied."}), 400
+
+    # Update slots & active record
+    cursor.execute("UPDATE parking_slots SET status='free' WHERE id=? AND facility_id=?", (old_slot_id, facility_id))
+    cursor.execute("UPDATE parking_slots SET status='occupied' WHERE id=? AND facility_id=?", (new_slot_id, facility_id))
+    cursor.execute("UPDATE parking_records SET slot_id=? WHERE id=?", (new_slot_id, record["id"]))
+    conn.commit()
+    conn.close()
+
+    try:
+        socketio.emit('slot_updated', {'facility_id': facility_id, 'slot_id': old_slot_id, 'status': 'free'})
+        socketio.emit('slot_updated', {'facility_id': facility_id, 'slot_id': new_slot_id, 'status': 'occupied', 'vehicle': vehicle})
+        socketio.emit('mispark_corrected', {
+            'facility_id': facility_id,
+            'vehicle': vehicle,
+            'old_slot': old_slot_id,
+            'new_slot': new_slot_id,
+            'message': f"⚠️ Slot Reassigned: {vehicle} moved from #{old_slot_id} to #{new_slot_id}"
+        })
+    except Exception as e:
+        print(f"SocketIO emit warning: {e}")
+
+    return jsonify({
+        "status": "success",
+        "message": f"Slot successfully updated to #{new_slot_id}!",
+        "old_slot": old_slot_id,
+        "new_slot": new_slot_id
+    })
+
 @app.route("/api/health")
 def health_check():
     """System Health Metrics endpoint for monitoring live status."""
