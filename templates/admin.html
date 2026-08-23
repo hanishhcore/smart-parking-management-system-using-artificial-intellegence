@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Command Center - Campus Park Pro</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        .blueprint-grid {
+            background-color: #2a2a2e;
+            padding: 2rem;
+            border-radius: 12px;
+            box-sizing: border-box;
+            position: relative;
+            min-height: 800px;
+        }
+        
+        .parking-matrix {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px 10px;
+            padding: 60px 0;
+            width: 100%;
+        }
+        
+        .matrix-road {
+            flex: 0 0 100%;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            position: relative;
+            margin: 5px 0;
+        }
+        
+        .matrix-road .road-line {
+            width: 100%;
+            height: 4px;
+            background: repeating-linear-gradient(to right, transparent, transparent 20px, #fbbf24 20px, #fbbf24 40px);
+        }
+        
+        /* Entrances */
+        .bp-entrance-1 { position: absolute; top: 0; left: 50%; transform: translateX(-50%); background: #3b82f6; color: white; padding: 5px 20px; font-size: 0.8rem; font-weight: bold; text-transform: uppercase; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; z-index: 10; }
+        .bp-entrance-2 { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); background: #ef4444; color: white; padding: 5px 20px; font-size: 0.8rem; font-weight: bold; text-transform: uppercase; border-top-left-radius: 8px; border-top-right-radius: 8px; z-index: 10; }
+    </style>
+</head>
+<body>
+<div class="mesh-bg"><div class="mesh-blob mesh-1"></div><div class="mesh-blob mesh-2"></div><div class="mesh-blob mesh-3"></div></div>
+
+<div id="loader" class="hidden">
+    <div class="spinner"></div>
+    <div id="loader-text" style="color:white; margin-top:1rem; font-family:var(--font-sans); font-weight:600; letter-spacing:1px; z-index:1001;"></div>
+</div>
+
+<div id="toast-container"></div>
+
+<div class="admin-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-logo" style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start;">
+            <div><i class="fa-solid fa-graduation-cap text-blue"></i> Command Center</div>
+            <select style="width: 100%; background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); color: white; padding: 0.6rem; border-radius: 8px; font-family: var(--font-sans); outline: none;" onchange="window.location.href='/admin?facility='+this.value">
+                <option value="srm">📍 SRM Ramapuram</option>
+                <option value="airport">📍 Chennai Intl Airport</option>
+                <option value="mall">📍 Express Avenue Mall</option>
+            </select>
+            <script>
+                const urlParamsTop = new URLSearchParams(window.location.search);
+                const initFac = urlParamsTop.get('facility') || 'srm';
+                document.querySelector('.sidebar-logo select').value = initFac;
+            </script>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="#" class="active" onclick="switchTab('dashboard')"><i class="fa-solid fa-layer-group"></i> Facility Map</a>
+            <a href="#" onclick="switchTab('analytics')"><i class="fa-solid fa-chart-line"></i> Traffic Analytics</a>
+            <a href="#" onclick="switchTab('registry')"><i class="fa-solid fa-address-book"></i> Guest Registry</a>
+            <a href="#" onclick="switchTab('history')"><i class="fa-solid fa-clock-rotate-left"></i> Security Logs</a>
+            <a href="/"><i class="fa-solid fa-camera"></i> Live Gate Camera</a>
+        </nav>
+        
+        <div style="margin-top: auto; padding-top: 2rem; border-top: 1px solid var(--border-color); color: var(--text-secondary); font-size: 0.85rem; text-align: center;">
+            <div class="live-clock" id="clockWidget" style="margin-bottom: 1rem; border: none; background: rgba(0,0,0,0.5);">--:--:--</div>
+            Campus Park Pro<br>Faculty Management System
+            <a href="/logout" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 1.5rem; padding: 0.75rem; border-radius: 12px; background: rgba(239, 68, 68, 0.1); color: var(--accent-red); text-decoration: none; font-weight: 600; font-family: var(--font-sans); transition: all 0.3s;" onmouseover="this.style.background='rgba(239, 68, 68, 0.2)'" onmouseout="this.style.background='rgba(239, 68, 68, 0.1)'"><i class="fa-solid fa-arrow-right-from-bracket"></i> Secure Logout</a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="admin-content">
+        
+        <header style="display: flex; justify-content: space-between; align-items: center;">
+            <h1 style="font-size: 2rem; font-weight: 600;" id="page-title">Facility Map</h1>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <button class="btn btn-primary" style="padding: 0.6rem 1.2rem; font-size: 0.9rem; border-radius: 8px;" onclick="exportData()"><i class="fa-solid fa-file-csv"></i> Export CSV Log</button>
+                <div class="search-bar" style="max-width: 350px;">
+                    <i class="fa-solid fa-search text-secondary"></i>
+                    <input type="text" id="searchInput" placeholder="Search plates or faculty names..." onkeyup="filterSlots()">
+                </div>
+            </div>
+        </header>
+
+        <!-- Stats Row -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="title">Available Slots</span>
+                <span class="value text-green" id="stat-available">--</span>
+            </div>
+            <div class="stat-card" style="background: linear-gradient(180deg, rgba(16, 185, 129, 0.08) 0%, rgba(255,255,255,0) 100%);">
+                <span class="title">⚡ EV Stations Free</span>
+                <span class="value text-green" id="stat-ev">--</span>
+            </div>
+            <div class="stat-card">
+                <span class="title">Avg Duration</span>
+                <span class="value text-blue"><span id="stat-avg-duration">--</span>m</span>
+            </div>
+            <div class="stat-card">
+                <span class="title">Campus Revenue</span>
+                <span class="value text-purple">₹<span id="stat-revenue">--</span></span>
+            </div>
+            <div class="stat-card" style="background: linear-gradient(180deg, rgba(251, 191, 36, 0.05) 0%, rgba(255,255,255,0) 100%); transition: all 0.5s ease;" id="weather-card">
+                <span class="title">Campus Weather</span>
+                <span class="value" style="font-size: 1.8rem; display: flex; align-items: center; gap: 10px; color: var(--text-primary);" id="weather-icon"><i class="fa-solid fa-cloud-sun text-gold"></i> <span id="weather-temp">24°C</span></span>
+                <span style="font-size: 0.8rem; color: var(--text-secondary);" id="weather-desc">Clear Sky conditions</span>
+            </div>
+        </div>
+
+        <div id="view-dashboard">
+            <div class="glass-panel" style="position: relative;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                    <h3><i class="fa-solid fa-layer-group text-blue"></i> Active Allocation Grid</h3>
+                    <div id="admin-floor-controls" style="display: none; gap: 0.5rem;">
+                        <button class="btn btn-primary" id="admin-fl-1" onclick="switchAdminFloor(1)">Floor 1 / B1</button>
+                        <button class="btn" id="admin-fl-2" onclick="switchAdminFloor(2)">Floor 2 / B2</button>
+                    </div>
+                    <button class="btn" style="background: rgba(255,255,255,0.08); color: #fff;" onclick="loadData()"><i class="fa-solid fa-arrows-rotate"></i> Synchronize Grid</button>
+                </div>
+                <div class="slots-grid" id="admin-slots-grid">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </div>
+
+        <div id="view-analytics" class="hidden">
+            <div class="glass-panel">
+                <h3 style="margin-bottom: 2rem;"><i class="fa-solid fa-chart-area text-purple"></i> Daily Traffic Trends</h3>
+                <div style="width: 100%; height: 400px; background: rgba(0,0,0,0.3); border-radius: 16px; padding: 1rem; border: 1px solid var(--border-color);">
+                    <canvas id="trafficChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-history" class="hidden">
+            <div class="glass-panel">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                    <h3><i class="fa-solid fa-table-list text-green"></i> System Door Logs</h3>
+                    <button class="btn btn-primary" onclick="exportHistoryCSV()"><i class="fa-solid fa-download"></i> Export CSV</button>
+                </div>
+                <div class="table-container">
+                    <table id="history-table">
+                        <thead>
+                            <tr>
+                                <th>Driver Identity</th>
+                                <th>Sector</th>
+                                <th>Vehicle Signature</th>
+                                <th>Entry Log</th>
+                                <th>Exit Log</th>
+                                <th>Billing</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-body">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-registry" class="hidden">
+            <div class="glass-panel">
+                <h3 style="margin-bottom: 1.5rem;"><i class="fa-solid fa-address-book text-blue"></i> Fast-Track Guest Registry</h3>
+                <div class="table-container">
+                    <table id="registry-table">
+                        <thead>
+                            <tr>
+                                <th>Driver Name</th>
+                                <th>Vehicle Signature</th>
+                                <th>Booking Date</th>
+                                <th>VIP Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="registry-body">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+</div>
+
+<!-- Apple Wallet Style Digital Receipt Modal -->
+<div id="exit-modal" class="modal">
+    <div class="modal-content receipt-card">
+        
+        <div style="width: 60px; height: 60px; background: rgba(16, 185, 129, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem auto;">
+            <i class="fa-solid fa-mobile-screen-button text-green" style="font-size: 1.8rem;"></i>
+        </div>
+        
+        <h2 style="font-size: 1.5rem; font-weight: 800; font-family: var(--font-display); letter-spacing: -0.5px;">Gate Departure</h2>
+        <p style="color: #71717a; font-size: 0.9rem; margin-bottom: 1.5rem;">Digital Transaction Receipt</p>
+        
+        <div style="background: #f4f4f5; border-radius: 16px; padding: 1.25rem; text-align: left; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.75rem;">
+                <span style="color: #52525b; font-size: 0.85rem; font-weight: 600; text-transform: uppercase;">Vehicle</span>
+                <strong id="modal-vehicle" style="color: #18181b; font-family: monospace; font-size: 1rem;">--</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.75rem;">
+                <span style="color: #52525b; font-size: 0.85rem; font-weight: 600; text-transform: uppercase;">Sector</span>
+                <strong id="modal-slot-id" style="color: #18181b; font-size: 1rem;">--</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+                <span style="color: #52525b; font-size: 0.85rem; font-weight: 600; text-transform: uppercase;">Duration</span>
+                <strong id="modal-duration" style="color: #18181b; font-size: 1rem;">-- min</strong>
+            </div>
+            
+            <div class="receipt-divider"></div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="color: #52525b; font-size: 0.9rem; font-weight: 700; text-transform: uppercase;">Total Due</span>
+                <strong style="color: #000; font-size: 1.8rem; font-family: var(--font-display); line-height: 1;" id="modal-fee-container">
+                    ₹<span id="modal-fee">--</span>
+                </strong>
+            </div>
+        </div>
+        
+        <div id="payment-qr-section" style="margin-top: 1.5rem;">
+            <div style="background: #fff; padding: 0.5rem; border-radius: 12px; display: inline-block; border: 2px solid #e4e4e7;">
+                <img id="modal-qr" src="" alt="Payment QR Code" style="width: 130px; height: 130px; display: block;">
+            </div>
+            <p style="font-size: 0.75rem; color: #71717a; margin-top: 0.5rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">Scan with any UPI App</p>
+        </div>
+        
+        <div style="margin-top: 1.5rem; font-family: monospace; font-size: 0.75rem; color: #a1a1aa; letter-spacing: 1px;" id="receipt-id">TXN-00000000</div>
+
+        <button class="btn btn-primary" style="margin-top: 1.5rem; width: 100%; border-radius: 16px; font-size: 1.1rem; padding: 1rem;" id="exit-dismiss-btn" onclick="closeModal()">
+            Confirm & Open Gate
+        </button>
+    </div>
+</div>
+
+<!-- Edit Booking Modal -->
+<div id="edit-booking-modal" class="modal">
+    <div class="modal-content receipt-card" style="text-align: left; background: var(--panel-bg); color: #fff; border: 1px solid var(--border-color); max-width: 450px;">
+        <h2 style="font-size: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem; margin-bottom: 1.5rem;"><i class="fa-solid fa-pen-to-square text-blue"></i> Modify Registration</h2>
+        <input type="hidden" id="edit-bk-id">
+        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+            <div>
+                <label style="color: var(--text-secondary); font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Authorized Name</label>
+                <input type="text" id="edit-bk-name" class="input-clean">
+            </div>
+            <div>
+                <label style="color: var(--text-secondary); font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">License Identifier</label>
+                <input type="text" id="edit-bk-plate" class="input-clean">
+            </div>
+            <div style="background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.3); padding: 1rem; border-radius: 12px; display: flex; align-items: center; gap: 1rem; cursor: pointer;" onclick="document.getElementById('edit-bk-vip').click()">
+                <input type="checkbox" id="edit-bk-vip" style="width: 18px; height: 18px; accent-color: var(--accent-gold); pointer-events: none;">
+                <div>
+                    <strong class="text-gold" style="font-size: 0.95rem;">VIP Status Overlay</strong>
+                </div>
+            </div>
+            <div style="display: flex; gap: 1rem; margin-top: 1rem;">
+                <button class="btn btn-primary" style="flex: 1;" onclick="updateBooking()">Save Changes</button>
+                <button class="btn" style="background: rgba(255,255,255,0.1); color: white;" onclick="document.getElementById('edit-booking-modal').classList.remove('show')">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// UI Upgrades
+function updateClock() { document.getElementById('clockWidget').innerText = new Date().toLocaleTimeString('en-US', {hour12: false}); }
+setInterval(updateClock, 1000); updateClock();
+
+function showToast(message, type='success') {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    const icon = type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation';
+    toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
+    container.appendChild(toast);
+    setTimeout(() => { toast.style.animation = 'fadeOut 0.4s forwards'; setTimeout(() => toast.remove(), 400); }, 4000);
+}
+
+const slotsGrid = document.getElementById('admin-slots-grid');
+const historyBody = document.getElementById('history-body');
+const loader = document.getElementById('loader');
+const modal = document.getElementById('exit-modal');
+const editBookingModal = document.getElementById('edit-booking-modal');
+const searchInput = document.getElementById('searchInput');
+
+let dashboardInterval;
+let trafficChartInstance = null;
+
+async function loadData() {
+    await fetchStats();
+    await fetchSlots();
+    await fetchRecords();
+    await fetchBookings();
+}
+
+const urlParams = new URLSearchParams(window.location.search);
+const currentFac = urlParams.get('facility') || 'srm';
+
+async function fetchStats() {
+    try {
+        const res = await fetch('/stats?facility=' + currentFac);
+        const data = await res.json();
+        document.getElementById('stat-revenue').innerText = data.revenue;
+        document.getElementById('stat-avg-duration').innerText = data.avg_duration || '0';
+        document.getElementById('stat-available').innerText = data.available_slots + ' / ' + data.total_slots;
+        if(document.getElementById('stat-ev')) {
+            document.getElementById('stat-ev').innerText = (data.ev_available || 0) + ' / ' + (data.ev_total || 0);
+        }
+        
+        // Render Chart
+        if(data.chart_data && data.chart_labels) {
+            renderChart(data.chart_labels, data.chart_data);
+        }
+    } catch(e) {}
+}
+
+function renderChart(labels, data) {
+    const ctx = document.getElementById('trafficChart').getContext('2d');
+    if(trafficChartInstance) {
+        trafficChartInstance.data.labels = labels;
+        trafficChartInstance.data.datasets[0].data = data;
+        trafficChartInstance.update();
+        return;
+    }
+    
+    // Create Gradient
+    let gradient = ctx.createLinearGradient(0, 0, 0, 400);
+    gradient.addColorStop(0, 'rgba(139, 92, 246, 0.5)'); // Purple
+    gradient.addColorStop(1, 'rgba(139, 92, 246, 0.0)');
+    
+    trafficChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Campus Entries',
+                data: data,
+                borderColor: '#8b5cf6',
+                backgroundColor: gradient,
+                borderWidth: 3,
+                tension: 0.4,
+                fill: true,
+                pointBackgroundColor: '#10b981',
+                pointBorderColor: '#fff',
+                pointHoverBackgroundColor: '#fff',
+                pointHoverBorderColor: '#10b981',
+                pointRadius: 4,
+                pointHoverRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: 'rgba(9, 9, 11, 0.9)',
+                    titleColor: '#a1a1aa',
+                    bodyColor: '#fff',
+                    borderColor: 'rgba(255,255,255,0.1)',
+                    borderWidth: 1,
+                    padding: 12,
+                    displayColors: false,
+                    callbacks: { label: function(c) { return c.raw + ' Vehicles'; } }
+                }
+            },
+            scales: {
+                x: { grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false }, ticks: { color: '#a1a1aa', font: {family: 'Inter'} } },
+                y: { grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false }, ticks: { color: '#a1a1aa', font: {family: 'Inter'} }, beginAtZero: true }
+            }
+        }
+    });
+}
+
+let adminActiveFloor = 1;
+let globalSlotsCache = [];
+
+function switchAdminFloor(floor) {
+    adminActiveFloor = floor;
+    document.getElementById('admin-fl-1').className = (floor === 1 ? 'btn btn-primary' : 'btn');
+    document.getElementById('admin-fl-2').className = (floor === 2 ? 'btn btn-primary' : 'btn');
+    renderAdminGrid();
+}
+
+async function fetchSlots() {
+    try {
+        const res = await fetch('/slots?facility=' + currentFac);
+        globalSlotsCache = await res.json();
+        
+        if (currentFac === 'airport' || currentFac === 'mall') {
+            document.getElementById('admin-floor-controls').style.display = 'flex';
+        } else {
+            document.getElementById('admin-floor-controls').style.display = 'none';
+        }
+        renderAdminGrid();
+    } catch(e) {}
+}
+
+function renderAdminGrid() {
+    const slotsGrid = document.getElementById('admin-slots-grid');
+    slotsGrid.innerHTML = '';
+    
+    // Filter slots by active floor char for Airport (L) or Mall (B)
+    let displaySlots = globalSlotsCache;
+    if (currentFac === 'airport') {
+        const prefix = adminActiveFloor === 1 ? 'L1' : 'L2';
+        displaySlots = globalSlotsCache.filter(s => String(s.id).startsWith(prefix));
+    } else if (currentFac === 'mall') {
+        const prefix = adminActiveFloor === 1 ? 'B1' : 'B2';
+        displaySlots = globalSlotsCache.filter(s => String(s.id).startsWith(prefix));
+    }
+    
+    slotsGrid.className = 'blueprint-grid';
+    let floorLabel = currentFac === 'srm' ? 'Main' : adminActiveFloor;
+    slotsGrid.innerHTML = `
+        <div class="bp-entrance-1">Main Entry ${floorLabel}</div>
+        <div class="bp-entrance-2">Exit Ramp ${floorLabel}</div>
+    `;
+    let container = document.createElement('div');
+    container.className = 'parking-matrix';
+    slotsGrid.appendChild(container);
+
+    let itemsPerRow = currentFac === 'srm' ? 6 : 8;
+    let currentRow = [];
+    
+    displaySlots.forEach((slot, index) => {
+        const div = document.createElement('div');
+        const isVip = (slot.designation || "").includes('VIP');
+        const isEv = slot.is_ev === 1 || slot.is_ev === true;
+        let statusClass = slot.status === 'free' ? 'free' : 'occupied';
+        if(isVip && slot.status !== 'free') statusClass = 'vip-occupied';
+        
+        let isOvertime = false;
+        if (slot.status !== 'free' && slot.entry_time) {
+            const entryDate = new Date(slot.entry_time + (slot.entry_time.endsWith('Z') ? '' : 'Z'));
+            const diffMins = (new Date() - entryDate) / (1000 * 60);
+            if (diffMins > 120) isOvertime = true;
+        }
+
+        if (isOvertime && slot.status !== 'free') statusClass += ' overtime';
+
+        div.className = `slot ${statusClass}`;
+        if (isEv) div.style.boxShadow = '0 0 10px rgba(16, 185, 129, 0.25)';
+        
+        div.setAttribute('data-search', (slot.vehicle_number || "") + " " + (slot.user_name || "") + " " + (slot.designation || "") + (isEv ? " ev electric charger" : ""));
+        
+        div.style.padding = '0.5rem'; div.style.minHeight = '90px'; 
+        div.style.width = `calc(${100 / itemsPerRow}% - 10px)`;
+        div.style.display = 'flex'; div.style.flexDirection = 'column'; div.style.justifyContent = 'center';
+        
+        const evBadge = isEv ? `<span style="background: rgba(16, 185, 129, 0.25); border: 1px solid #10b981; color: #34d399; font-size: 0.6rem; padding: 1px 4px; border-radius: 4px; font-weight: bold; display: inline-flex; align-items: center; gap: 2px;"><i class="fa-solid fa-bolt"></i> EV</span>` : '';
+        div.innerHTML = `<div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: auto;"><span style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase;">Sec ${slot.id}</span>${evBadge}</div>`;
+        
+        if (slot.status !== 'free') {
+            let desigColor = 'var(--accent-green)';
+            if(isVip) desigColor = 'var(--accent-gold)';
+            else if(slot.designation && slot.designation.includes('Guest')) desigColor = 'var(--accent-red)';
+            
+            div.innerHTML += `<div style="font-size: 0.9rem; color: #fff; font-weight: 600; text-align: center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">${slot.user_name}</div>`;
+            div.innerHTML += `<div style="font-size: 0.6rem; color: ${desigColor}; margin-bottom: 0.2rem; text-transform:uppercase;">${slot.designation}</div>`;
+            div.innerHTML += `<div class="vehicle-tag" style="background: rgba(0,0,0,0.5); border-radius: 4px; padding: 2px 4px; font-size: 0.7rem; font-family: monospace;">${slot.vehicle_number}</div>`;
+            if(isOvertime) div.innerHTML += `<div style="position: absolute; top: -5px; right: -5px; color: var(--accent-red); font-size: 1.2rem;"><i class="fa-solid fa-triangle-exclamation"></i></div>`;
+            div.style.cursor = 'pointer';
+            div.onclick = () => confirmExit(slot.id, slot.user_name);
+        } else {
+            if (isEv) {
+                div.innerHTML += `<i class="fa-solid fa-charging-station text-green" style="font-size: 1.4rem; opacity: 0.9; display:block; text-align:center; margin-top:4px;" title="EV Fast Charger Ready"></i>`;
+            } else {
+                div.innerHTML += `<i class="fa-regular fa-square" style="font-size: 1.5rem; opacity: 0.2; display:block; text-align:center; margin-top:4px;"></i>`;
+            }
+            div.style.cursor = 'default';
+        }
+        
+        currentRow.push(div);
+        if (currentRow.length === itemsPerRow || index === displaySlots.length - 1) {
+            currentRow.forEach(s => container.appendChild(s));
+            if (index !== displaySlots.length - 1) {
+                let road = document.createElement('div');
+                road.className = 'matrix-road';
+                road.innerHTML = '<div class="road-line"></div>';
+                container.appendChild(road);
+            }
+            currentRow = [];
+        }
+    });
+}
+
+async function fetchRecords() {
+    try {
+        const res = await fetch('/records?facility=' + currentFac);
+        const records = await res.json();
+        
+        historyBody.innerHTML = '';
+        records.forEach(r => {
+            const row = document.createElement('tr');
+            const entryStr = new Date(r.entry_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            const exitStr = r.exit_time ? new Date(r.exit_time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '--';
+            const feeStr = r.fee ? `₹${r.fee}` : (r.exit_time ? '<span class="text-green"><i class="fa-solid fa-gift"></i> WAIVED</span>' : '--');
+            const statusBadge = r.exit_time ? `<span class="badge badge-closed">Exited</span>` : `<span class="badge badge-active">Parked</span>`;
+            
+            let desigColor = 'var(--text-secondary)';
+            if(r.designation.includes('VIP')) desigColor = 'var(--accent-gold)';
+            else if(r.designation.includes('Guest')) desigColor = 'var(--accent-red)';
+            
+            row.innerHTML = `
+                <td>
+                    <div style="font-weight: 600; color: #fff; font-size: 1.05rem;">${r.user_name || 'Unknown'}</div>
+                    <div style="font-size: 0.75rem; color: ${desigColor}; font-weight: 600; text-transform: uppercase;">${r.designation}</div>
+                </td>
+                <td style="font-family: var(--font-display); font-weight: 600; font-size: 1.1rem;">#${r.slot_id}</td>
+                <td style="font-family: monospace; color: var(--accent-blue); font-size: 1.05rem;">${r.vehicle_number}</td>
+                <td><i class="fa-solid fa-arrow-right-to-bracket text-green" style="margin-right: 5px;"></i> ${entryStr}</td>
+                <td>${exitStr !== '--' ? `<i class="fa-solid fa-arrow-right-from-bracket text-red" style="margin-right: 5px;"></i> ` + exitStr : '--'}</td>
+                <td style="font-weight: 800; font-family: var(--font-display); font-size: 1.1rem; letter-spacing: -0.5px;">${feeStr}</td>
+                <td>${statusBadge}</td>
+            `;
+            historyBody.appendChild(row);
+        });
+    } catch(e) {}
+}
+
+async function fetchBookings() {
+    try {
+        const res = await fetch('/bookings?facility=' + currentFac);
+        const bookings = await res.json();
+        
+        const registryBody = document.getElementById('registry-body');
+        registryBody.innerHTML = '';
+        bookings.forEach(b => {
+            const row = document.createElement('tr');
+            const dateStr = new Date(b.booking_date).toLocaleDateString() + " " + new Date(b.booking_date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            const vipBadge = b.is_vip ? `<span class="badge" style="background: rgba(251, 191, 36, 0.1); color: var(--accent-gold); border-color: rgba(251, 191, 36, 0.3);">VIP Active</span>` : `<span class="badge badge-closed">Standard</span>`;
+            
+            row.innerHTML = `
+                <td style="font-weight: 600; color: #fff; font-size: 1.05rem;">${b.name}</td>
+                <td style="font-family: monospace; color: var(--accent-blue); font-size: 1.05rem;">${b.vehicle_number}</td>
+                <td style="color: var(--text-secondary);"><i class="fa-regular fa-calendar" style="margin-right: 5px;"></i> ${dateStr}</td>
+                <td>${vipBadge}</td>
+                <td>
+                    <button class="btn btn-primary" style="padding: 0.4rem 0.8rem; font-size: 0.8rem; border-radius: 8px; margin-right: 0.5rem;" onclick="openEditBooking(${b.id}, '${b.name}', '${b.vehicle_number}', ${b.is_vip})"><i class="fa-solid fa-pen"></i></button>
+                    <button class="btn" style="background: rgba(239, 68, 68, 0.1); color: var(--accent-red); padding: 0.4rem 0.8rem; font-size: 0.8rem; border-radius: 8px;" onclick="deleteBooking(${b.id}, '${b.name}')"><i class="fa-solid fa-trash"></i></button>
+                </td>
+            `;
+            registryBody.appendChild(row);
+        });
+    } catch(e) {}
+}
+
+function openEditBooking(id, name, plate, isVip) {
+    document.getElementById('edit-bk-id').value = id;
+    document.getElementById('edit-bk-name').value = name;
+    document.getElementById('edit-bk-plate').value = plate;
+    document.getElementById('edit-bk-vip').checked = isVip === 1;
+    editBookingModal.classList.add('show');
+}
+
+async function updateBooking() {
+    const id = document.getElementById('edit-bk-id').value;
+    const name = document.getElementById('edit-bk-name').value;
+    const plate = document.getElementById('edit-bk-plate').value;
+    const isVip = document.getElementById('edit-bk-vip').checked;
+    
+    loader.classList.remove('hidden');
+    document.getElementById('loader-text').innerText = "Updating Registry...";
+    try {
+        const res = await fetch('/booking/' + id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, vehicle: plate, is_vip: isVip })
+        });
+        const result = await res.json();
+        loader.classList.add('hidden');
+        if (result.status === 'success') {
+            showToast("Registration Updated", 'success');
+            editBookingModal.classList.remove('show');
+            loadData();
+        } else {
+            showToast(result.message, 'error');
+        }
+    } catch(e) { loader.classList.add('hidden'); showToast("Failed to update execution", 'error'); }
+}
+
+async function deleteBooking(id, name) {
+    if(confirm('Revoke registration for ' + name + '?')) {
+        loader.classList.remove('hidden');
+        document.getElementById('loader-text').innerText = "Revoking clearance...";
+        try {
+            const res = await fetch('/booking/' + id, { method: 'DELETE' });
+            loader.classList.add('hidden');
+            showToast("Registration Revoked", 'success');
+            loadData();
+        } catch(e) { loader.classList.add('hidden'); showToast("Failed to delete execution", 'error'); }
+    }
+}
+
+function filterSlots() {
+    const term = searchInput.value.toUpperCase();
+    const allSlots = document.querySelectorAll('.slot');
+    allSlots.forEach(slot => {
+        const data = slot.getAttribute('data-search').toUpperCase();
+        if(term === "" || data.includes(term)) slot.style.display = 'flex';
+        else slot.style.display = 'none';
+    });
+}
+
+function exportHistoryCSV() {
+    const table = document.getElementById('history-table');
+    let csvContent = "";
+    for (let row of table.rows) {
+        let rowData = [];
+        for (let cell of row.cells) {
+            rowData.push('"' + cell.innerText.replace(/"/g, '""').replace(/\n/g, ' - ') + '"');
+        }
+        csvContent += rowData.join(",") + "\n";
+    }
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", "campus_security_logs.csv");
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast("CSV Exported successfully", "success");
+}
+
+function simulateWeather() {
+    const weathers = [
+        { temp: 24, text: 'Clear Sky conditions', icon: '<i class="fa-solid fa-cloud-sun text-gold"></i>' },
+        { temp: 20, text: 'Light Rain showers', icon: '<i class="fa-solid fa-cloud-rain text-blue"></i>' },
+        { temp: 27, text: 'Sunny conditions', icon: '<i class="fa-solid fa-sun text-gold"></i>' },
+        { temp: 18, text: 'Overcast visibility', icon: '<i class="fa-solid fa-cloud text-secondary"></i>' }
+    ];
+    let w = weathers[Math.floor(Math.random() * weathers.length)];
+    document.getElementById('weather-temp').innerText = w.temp + '°C';
+    document.getElementById('weather-desc').innerText = w.text;
+    document.getElementById('weather-icon').innerHTML = w.icon + ' <span id="weather-temp">' + w.temp + '°C</span>';
+}
+setInterval(simulateWeather, 300000); // 5 mins
+
+function confirmExit(slotId, user) {
+    if(confirm(`Initiate secure gate release protocol for ${user} (Sector ${slotId})?`)) {
+        processExit(slotId);
+    }
+}
+
+async function processExit(slotId) {
+    loader.classList.remove('hidden');
+    document.getElementById('loader-text').innerText = "Processing checkout...";
+    try {
+        const response = await fetch(`/exit/${slotId}?facility=${currentFac}`);
+        const result = await response.json();
+        loader.classList.add('hidden');
+        
+        if (result.error) {
+            showToast(result.error, 'error');
+        } else {
+            document.getElementById('modal-vehicle').innerText = result.vehicle;
+            document.getElementById('modal-slot-id').innerText = slotId;
+            document.getElementById('modal-duration').innerText = result.minutes + ' min';
+            document.getElementById('receipt-id').innerText = result.receipt_id || "TXN-" + new Date().getTime();
+            
+            const qrSection = document.getElementById('payment-qr-section');
+            const feeEl = document.getElementById('modal-fee-container');
+            const exitBtn = document.getElementById('exit-dismiss-btn');
+            
+            if(result.is_faculty) {
+                feeEl.innerHTML = '<span style="color: var(--accent-green); font-size: 1.4rem;"><i class="fa-solid fa-gift"></i> 100% WAIVED</span>';
+                qrSection.classList.add('hidden');
+                exitBtn.innerText = "Authorize Departure";
+                exitBtn.style.background = "var(--accent-green)";
+            } else {
+                feeEl.innerHTML = `₹<span id="modal-fee">${result.fee}</span>`;
+                qrSection.classList.remove('hidden');
+                document.getElementById('modal-qr').src = result.payment_qr + "?t=" + new Date().getTime();
+                exitBtn.innerText = "Payment Received & Open Gate";
+                exitBtn.style.background = "";
+            }
+            
+            modal.classList.add('show');
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(1046, audioCtx.currentTime);
+            oscillator.connect(audioCtx.destination); oscillator.start(); oscillator.stop(audioCtx.currentTime + 0.15);
+        }
+    } catch(e) { loader.classList.add('hidden'); showToast("Network execution failed", 'error'); }
+}
+
+function closeModal() {
+    modal.classList.remove('show');
+    showToast("Gate Transaction Authorized", 'success');
+    loadData();
+}
+
+function switchTab(tab) {
+    document.querySelectorAll('.sidebar-nav a').forEach(a => a.classList.remove('active'));
+    event.currentTarget.classList.add('active');
+    
+    document.getElementById('view-dashboard').classList.add('hidden');
+    document.getElementById('view-analytics').classList.add('hidden');
+    document.getElementById('view-registry').classList.add('hidden');
+    document.getElementById('view-history').classList.add('hidden');
+    
+    document.getElementById(`view-${tab}`).classList.remove('hidden');
+    
+    const titles = { 'dashboard': 'Facility Map', 'analytics': 'Traffic Analytics', 'registry': 'Guest Registry', 'history': 'Security Door Logs' };
+    document.getElementById('page-title').innerText = titles[tab];
+}
+
+function exportData() {
+    window.location.href = `/api/export_records?facility=${facilityId}`;
+}
+
+window.onload = () => {
+    loadData();
+    dashboardInterval = setInterval(loadData, 5000); 
+};
+</script>
+</body>
+</html>

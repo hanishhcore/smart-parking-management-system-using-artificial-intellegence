@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scanner - Campus Park Pro</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+<div class="mesh-bg"><div class="mesh-blob mesh-1"></div><div class="mesh-blob mesh-2"></div><div class="mesh-blob mesh-3"></div></div>
+
+<div id="loader" class="hidden">
+    <div class="spinner"></div>
+    <div id="loader-text" style="font-family: var(--font-display); letter-spacing: 1px;">Processing Secure Socket...</div>
+</div>
+
+<div id="toast-container"></div>
+
+<div class="container">
+    <header class="header glass-panel" style="display: flex; justify-content: space-between; align-items: center; padding: 1.5rem 2rem;">
+        <div>
+            <h1 style="font-size: 2rem;">Campus Park Pro</h1>
+            <div style="display: flex; gap: 10px; align-items: center; margin-top: 5px;">
+                <p style="color: var(--text-secondary);"><i class="fa-solid fa-microchip text-blue"></i> Terminal Controller:</p>
+                <select id="terminal-selector" style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); color: white; padding: 0.3rem; border-radius: 6px; font-family: var(--font-sans); outline: none;">
+                    <option value="srm">SRM Ramapuram</option>
+                    <option value="airport">Chennai Intl Airport</option>
+                    <option value="mall">Express Avenue Mall</option>
+                </select>
+            </div>
+        </div>
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <div class="live-clock" id="clockWidget">--:--:--</div>
+            <button class="btn btn-success" onclick="openBookingModal()"><i class="fa-solid fa-calendar-check"></i> Registration Portal</button>
+            <a href="/admin" class="btn" style="background: rgba(255,255,255,0.1); color: #fff;"><i class="fa-solid fa-lock"></i> Command Center</a>
+        </div>
+    </header>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 2rem;">
+        
+        <!-- Camera Scanner Panel -->
+        <div class="glass-panel" id="scanner-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h2 style="font-size: 1.5rem;"><i class="fa-solid fa-vector-square text-green"></i> Identity Scanner</h2>
+                <div class="toggle-container">
+                    <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase;">Auto-LPR</span>
+                    <label class="switch">
+                        <input type="checkbox" id="auto-scan-toggle">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+            
+            <div class="camera-wrapper">
+                <video id="camera" autoplay playsinline></video>
+                <div class="hud-overlay" id="hud">
+                    <div class="hud-target"><div class="scan-line"></div></div>
+                </div>
+                <canvas id="canvas" class="hidden"></canvas>
+            </div>
+            
+            <div id="capture-controls" style="margin-top: 1.5rem;">
+                <button class="btn btn-primary" id="capture-btn" style="width: 100%; font-size: 1.1rem; padding: 1rem;">
+                    <i class="fa-solid fa-crosshairs"></i> Initialize Frame Capture
+                </button>
+                <div style="display: flex; gap: 10px; margin-top: 15px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.1);">
+                    <input type="text" id="manual-plate" placeholder="Or enter manual plate..." style="flex:1; background:rgba(0,0,0,0.2); border:1px solid rgba(255,255,255,0.1); border-radius:8px; color:white; padding: 0.8rem; font-family:var(--font-sans); outline:none;">
+                    <button class="btn" id="manual-btn" style="background:#3b82f6; color:white; padding:0 1.5rem; border-radius:8px;"><i class="fa-solid fa-keyboard"></i> Override</button>
+                </div>
+            </div>
+
+            <div id="result-box" class="info-box hidden" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 16px; padding: 1.5rem; margin-top: 1rem; text-align: center;">
+                <p style="color: var(--text-secondary); text-transform: uppercase; font-size: 0.8rem; letter-spacing: 1px; font-weight: 600;">Extracted Alphanumeric</p>
+                <div style="font-size: 2.5rem; letter-spacing: 3px; font-weight: 800; font-family: var(--font-display); color: var(--accent-green); margin: 0.5rem 0 1rem 0;" id="detected-plate">--</div>
+                
+                <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 1.25rem; color: #34d399; font-weight: 600; font-size: 0.9rem; background: rgba(16, 185, 129, 0.1); padding: 8px 14px; border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.2);">
+                    <input type="checkbox" id="ev-check" style="width: 16px; height: 16px; accent-color: #10b981; cursor: pointer;">
+                    <label for="ev-check" style="cursor: pointer; display: flex; align-items: center; gap: 6px;"><i class="fa-solid fa-bolt text-green"></i> Assign EV Charging Station</label>
+                </div>
+
+                <button class="btn btn-success" id="assign-btn" style="width: 100%;">
+                    <i class="fa-solid fa-fingerprint"></i> Authenticate Protocol
+                </button>
+            </div>
+        </div>
+
+        <!-- Dashboard Result Panel -->
+        <div class="glass-panel" id="dashboard-panel" style="position: relative; display: flex; flex-direction: column;">
+            <div id="dashboard-placeholder" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-secondary); opacity: 0.6;">
+                <i class="fa-brands fa-nfc-directional" style="font-size: 5rem; margin-bottom: 1.5rem; color: var(--text-secondary);"></i>
+                <h3 style="font-size: 1.5rem;">System Standby</h3>
+                <p style="margin-top: 0.5rem;">Awaiting telemetric input from scanner</p>
+            </div>
+
+            <div id="dashboard-content" class="hidden" style="animation: slideInRight 0.4s ease; display: flex; flex-direction: column; height: 100%;">
+                <h2 style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; color: var(--accent-green); padding-bottom: 1rem; border-bottom: 1px solid var(--border-color);">
+                    <span><i class="fa-solid fa-shield-check"></i> Clearance Granted</span>
+                </h2>
+                
+                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1;">
+                    <div style="text-align: center; margin-bottom: 1.5rem;">
+                        <h3 id="auth-name" style="font-size: 1.8rem; font-weight: 700; color: #fff;">--</h3>
+                        <div id="auth-designation" style="background: var(--accent-purple); color: #fff; padding: 6px 16px; border-radius: 20px; font-size: 0.85rem; font-weight: 700; text-transform: uppercase; display: inline-block; margin-top: 0.5rem; letter-spacing: 1px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">--</div>
+                    </div>
+
+                    <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 20px; padding: 2rem; width: 100%; text-align: center; position: relative; overflow: hidden;">
+                        <div style="position: absolute; top: 0; left: 0; width: 100%; height: 4px; background: var(--accent-blue);"></div>
+                        <p style="font-size: 1rem; color: var(--text-secondary); margin-bottom: 0.5rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">Assigned Sector</p>
+                        <div style="font-size: 4.5rem; font-weight: 800; font-family: var(--font-display); color: var(--accent-blue); line-height: 1;">
+                            <span id="assigned-slot-id"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn" style="background: rgba(255,255,255,0.08); color: #fff; width: 100%; margin-top: 2rem;" onclick="resetScanner()">
+                    <i class="fa-solid fa-rotate-left"></i> Reset Protocol
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Superb Guest Booking Modal -->
+<div id="booking-modal" class="modal">
+    <div class="modal-content receipt-card" style="text-align: left; background: var(--panel-bg); color: #fff; border: 1px solid var(--border-color); max-width: 450px;">
+        <h2 style="font-size: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem; margin-bottom: 1.5rem;"><i class="fa-solid fa-id-card-clip text-blue"></i> Fast-Track Registration</h2>
+        <p style="color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.95rem;">Pre-authorize an external vehicle for frictionless campus entry.</p>
+        
+        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+            <div>
+                <label style="color: var(--text-secondary); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: block;">Authorized Name</label>
+                <input type="text" id="book-name" class="input-clean" placeholder="Dr. John Doe">
+            </div>
+            <div>
+                <label style="color: var(--text-secondary); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; display: block;">License Identifier</label>
+                <input type="text" id="book-plate" class="input-clean" placeholder="TS 09 XY 1234">
+            </div>
+            <div style="background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.3); padding: 1rem; border-radius: 12px; display: flex; align-items: center; gap: 1rem; cursor: pointer;" onclick="document.getElementById('book-vip').click()">
+                <input type="checkbox" id="book-vip" style="width: 18px; height: 18px; accent-color: var(--accent-gold); pointer-events: none;">
+                <div>
+                    <strong class="text-gold" style="font-size: 0.95rem; font-family: var(--font-display);">VIP Status Overlay</strong>
+                    <div style="font-size: 0.75rem; color: var(--text-secondary);">Grants 100% Fee Waiver Privileges</div>
+                </div>
+            </div>
+            
+            <div style="display: flex; gap: 1rem; margin-top: 1rem;">
+                <button class="btn btn-primary" style="flex: 1;" onclick="submitBooking()"><i class="fa-solid fa-database"></i> Push to DB</button>
+                <button class="btn" style="background: rgba(255,255,255,0.1); color: white;" onclick="closeBookingModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Apple Wallet Style Digital Receipt Modal -->
+<div id="exit-modal" class="modal">
+    <div class="modal-content receipt-card">
+        
+        <div style="width: 60px; height: 60px; background: rgba(16, 185, 129, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem auto;">
+            <i class="fa-solid fa-mobile-screen-button text-green" style="font-size: 1.8rem;"></i>
+        </div>
+        
+        <h2 style="font-size: 1.5rem; font-weight: 800; font-family: var(--font-display); letter-spacing: -0.5px;">Gate Departure</h2>
+        <p style="color: #71717a; font-size: 0.9rem; margin-bottom: 1.5rem;">Digital Transaction Receipt</p>
+        
+        <div style="background: #f4f4f5; border-radius: 16px; padding: 1.25rem; text-align: left; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.75rem;">
+                <span style="color: #52525b; font-size: 0.85rem; font-weight: 600; text-transform: uppercase;">Vehicle</span>
+                <strong id="modal-vehicle" style="color: #18181b; font-family: monospace; font-size: 1rem;">--</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.75rem;">
+                <span style="color: #52525b; font-size: 0.85rem; font-weight: 600; text-transform: uppercase;">Sector</span>
+                <strong id="modal-slot-id" style="color: #18181b; font-size: 1rem;">--</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+                <span style="color: #52525b; font-size: 0.85rem; font-weight: 600; text-transform: uppercase;">Duration</span>
+                <strong id="modal-duration" style="color: #18181b; font-size: 1rem;">-- min</strong>
+            </div>
+            
+            <div class="receipt-divider"></div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="color: #52525b; font-size: 0.9rem; font-weight: 700; text-transform: uppercase;">Total Due</span>
+                <strong style="color: #000; font-size: 1.8rem; font-family: var(--font-display); line-height: 1;" id="modal-fee-container">
+                    ₹<span id="modal-fee">--</span>
+                </strong>
+            </div>
+        </div>
+        
+        <div id="payment-qr-section" style="margin-top: 1.5rem;">
+            <div style="background: #fff; padding: 0.5rem; border-radius: 12px; display: inline-block; border: 2px solid #e4e4e7;">
+                <img id="modal-qr" src="" alt="Payment QR Code" style="width: 130px; height: 130px; display: block;">
+            </div>
+            <p style="font-size: 0.75rem; color: #71717a; margin-top: 0.5rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">Scan with any UPI App</p>
+        </div>
+        
+        <div style="margin-top: 1.5rem; font-family: monospace; font-size: 0.75rem; color: #a1a1aa; letter-spacing: 1px;" id="receipt-id">TXN-00000000</div>
+
+        <button class="btn btn-primary" style="margin-top: 1.5rem; width: 100%; border-radius: 16px; font-size: 1.1rem; padding: 1rem;" id="exit-dismiss-btn" onclick="closeModal()">
+            Confirm & Open Gate
+        </button>
+    </div>
+</div>
+
+<script>
+// --- UI Upgrades ---
+function updateClock() { document.getElementById('clockWidget').innerText = new Date().toLocaleTimeString('en-US', {hour12: false}); }
+setInterval(updateClock, 1000); updateClock();
+
+function showToast(message, type='success') {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    const icon = type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation';
+    toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
+    container.appendChild(toast);
+    setTimeout(() => { toast.style.animation = 'fadeOut 0.4s forwards'; setTimeout(() => toast.remove(), 400); }, 4000);
+}
+
+// --- Pre-Booking Logic ---
+function openBookingModal() { document.getElementById('booking-modal').classList.add('show'); }
+function closeBookingModal() { document.getElementById('booking-modal').classList.remove('show'); document.getElementById('book-name').value=''; document.getElementById('book-plate').value=''; }
+
+async function submitBooking() {
+    const name = document.getElementById('book-name').value;
+    const plate = document.getElementById('book-plate').value;
+    const isVip = document.getElementById('book-vip').checked;
+    
+    if(!name || !plate) { showToast("Missing critical parameters", "error"); return; }
+    
+    loader.classList.remove('hidden');
+    document.getElementById('loader-text').innerText = "Registering Secure Entity...";
+    try {
+        const res = await fetch('/book', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({name, vehicle: plate, is_vip: isVip, facility_id: document.getElementById('terminal-selector').value})
+        });
+        const data = await res.json();
+        loader.classList.add('hidden');
+        if(data.status === 'success') {
+            showToast(data.message);
+            closeBookingModal();
+        } else { showToast(data.message, "error"); }
+    } catch(e) { loader.classList.add('hidden'); showToast("Network execution failed", "error"); }
+}
+
+// --- Scanner Logic ---
+const exitModal = document.getElementById('exit-modal');
+
+async function processExit(slotId) {
+    loader.classList.remove('hidden');
+    document.getElementById('loader-text').innerText = "Processing checkout...";
+    try {
+        const response = await fetch(`/exit/${slotId}?facility=${document.getElementById('terminal-selector').value}`);
+        const result = await response.json();
+        loader.classList.add('hidden');
+        
+        if (result.error) {
+            showToast(result.error, 'error');
+            resetScanner();
+        } else {
+            document.getElementById('modal-vehicle').innerText = result.vehicle;
+            document.getElementById('modal-slot-id').innerText = slotId;
+            document.getElementById('modal-duration').innerText = result.minutes + ' min';
+            document.getElementById('receipt-id').innerText = result.receipt_id || "TXN-" + new Date().getTime();
+            
+            const qrSection = document.getElementById('payment-qr-section');
+            const feeEl = document.getElementById('modal-fee-container');
+            const exitBtn = document.getElementById('exit-dismiss-btn');
+            
+            if(result.is_faculty) {
+                feeEl.innerHTML = '<span style="color: var(--accent-green); font-size: 1.4rem;"><i class="fa-solid fa-gift"></i> 100% WAIVED</span>';
+                qrSection.classList.add('hidden');
+                exitBtn.innerText = "Authorize Departure";
+                exitBtn.style.background = "var(--accent-green)";
+            } else {
+                feeEl.innerHTML = `₹<span id="modal-fee">${result.fee}</span>`;
+                qrSection.classList.remove('hidden');
+                document.getElementById('modal-qr').src = result.payment_qr + "?t=" + new Date().getTime();
+                exitBtn.innerText = "Payment Received & Open Gate";
+                exitBtn.style.background = "";
+            }
+            
+            exitModal.classList.add('show');
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(1046, audioCtx.currentTime);
+            oscillator.connect(audioCtx.destination); oscillator.start(); oscillator.stop(audioCtx.currentTime + 0.15);
+        }
+    } catch(e) { loader.classList.add('hidden'); showToast("Network execution failed", 'error'); resetScanner(); }
+}
+
+function closeModal() {
+    exitModal.classList.remove('show');
+    showToast("Gate Transaction Authorized", 'success');
+    resetScanner();
+}
+
+const video = document.getElementById('camera');
+const canvas = document.getElementById('canvas');
+const captureBtn = document.getElementById('capture-btn');
+const resultBox = document.getElementById('result-box');
+const detectedPlateEl = document.getElementById('detected-plate');
+const assignBtn = document.getElementById('assign-btn');
+const autoScanToggle = document.getElementById('auto-scan-toggle');
+const hud = document.getElementById('hud');
+
+const dashboardPlaceholder = document.getElementById('dashboard-placeholder');
+const dashboardContent = document.getElementById('dashboard-content');
+const assignedSlotIdEl = document.getElementById('assigned-slot-id');
+const authNameEl = document.getElementById('auth-name');
+const authDesigEl = document.getElementById('auth-designation');
+const loader = document.getElementById('loader');
+
+let currentVehicle = null;
+let stream = null;
+let autoScanInterval = null;
+let isProcessing = false;
+
+async function initCamera() {
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        video.srcObject = stream;
+    } catch (err) { showToast("Camera offline. Video stream rejected.", "error"); }
+}
+
+autoScanToggle.addEventListener('change', (e) => {
+    if(e.target.checked) {
+        hud.style.opacity = '1';
+        autoScanInterval = setInterval(() => {
+            if(!isProcessing && !currentVehicle && !document.getElementById('booking-modal').classList.contains('show')) { triggerScan(true); }
+        }, 2500);
+        showToast("Auto-LPR Protocol Active", "success");
+    } else {
+        hud.style.opacity = '0.5';
+        clearInterval(autoScanInterval);
+        showToast("Auto-LPR Protocol Terminated", "success");
+    }
+});
+
+async function triggerScan(isAuto = false) {
+    if(!stream) return;
+    isProcessing = true;
+    hud.style.filter = "drop-shadow(0 0 10px rgba(16, 185, 129, 0.8))";
+    setTimeout(() => { hud.style.filter = "none"; }, 500);
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    const dataUrl = canvas.toDataURL('image/jpeg');
+
+    if(!isAuto) {
+        loader.classList.remove('hidden');
+        document.getElementById('loader-text').innerText = "Analyzing Telemetry...";
+    }
+    
+    try {
+        const response = await fetch('/detect_plate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: dataUrl })
+        });
+        const result = await response.json();
+        
+        if(!isAuto) loader.classList.add('hidden');
+        
+        if(result.status === 'success') {
+            currentVehicle = result.vehicle;
+            detectedPlateEl.innerText = currentVehicle;
+            resultBox.classList.remove('hidden');
+            document.getElementById('capture-controls').classList.add('hidden');
+            
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+            oscillator.connect(audioCtx.destination); oscillator.start(); oscillator.stop(audioCtx.currentTime + 0.1);
+            
+            showToast(`Plate Sequence: ${currentVehicle}`);
+            
+            if(autoScanToggle.checked) { setTimeout(()=>assignBtn.click(), 800); }
+        } else {
+            if(!isAuto) showToast(result.message || "Plate signature unrecognized.", "error");
+        }
+    } catch (e) {
+        if(!isAuto) loader.classList.add('hidden');
+        if(!isAuto) showToast("Neural mismatch: " + e.message, "error");
+    }
+    setTimeout(() => { isProcessing = false; }, 1000);
+}
+
+captureBtn.addEventListener('click', () => triggerScan(false));
+
+document.getElementById('manual-btn').addEventListener('click', () => {
+    const val = document.getElementById('manual-plate').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if(val.length < 4) { showToast("Enter a valid plate pattern", "error"); return; }
+    
+    currentVehicle = val;
+    detectedPlateEl.innerText = currentVehicle;
+    resultBox.classList.remove('hidden');
+    document.getElementById('capture-controls').classList.add('hidden');
+    
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioCtx.createOscillator();
+    oscillator.type = 'sine'; oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+    oscillator.connect(audioCtx.destination); oscillator.start(); oscillator.stop(audioCtx.currentTime + 0.1);
+    
+    showToast(`Manual Sequence: ${currentVehicle}`);
+});
+
+assignBtn.addEventListener('click', async () => {
+    if(!currentVehicle) return;
+    loader.classList.remove('hidden');
+    document.getElementById('loader-text').innerText = "Validating Clearances...";
+    
+    const reqEv = document.getElementById('ev-check') ? document.getElementById('ev-check').checked : false;
+    
+    try {
+        const response = await fetch('/assign', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vehicle: currentVehicle, facility_id: document.getElementById('terminal-selector').value, req_ev: reqEv })
+        });
+        const result = await response.json();
+        loader.classList.add('hidden');
+        
+        if(result.status === 'error') {
+            showToast(result.message, "error");
+            resetScanner(); 
+        } else if(result.status === 'exiting') {
+            processExit(result.slot_id);
+        } else if(result.status === 'full') {
+            showToast("Campus facility is at 100% capacity!", "error");
+        } else {
+            dashboardPlaceholder.classList.add('hidden');
+            dashboardContent.classList.remove('hidden');
+            
+            authNameEl.innerText = result.user;
+            authDesigEl.innerText = result.designation;
+            
+            if(result.designation.includes('VIP')) {
+                authDesigEl.style.background = 'var(--accent-gold)';
+                authDesigEl.style.color = '#000';
+            } else if(result.designation.includes('Guest')) {
+                authDesigEl.style.background = 'var(--accent-red)';
+            } else {
+                authDesigEl.style.background = 'var(--accent-purple)';
+                authDesigEl.style.color = '#fff';
+            }
+            
+            assignedSlotIdEl.innerText = result.slot + (result.is_ev ? ' ⚡ (EV Charging Ready)' : '');
+            showToast(`Access Authorized. Target Slot: ${result.slot}${result.is_ev ? ' [EV Fast Charger]' : ''}`, "success");
+        }
+    } catch(e) { loader.classList.add('hidden'); showToast("Gateway verification failed.", "error"); }
+});
+
+function resetScanner() {
+    currentVehicle = null;
+    detectedPlateEl.innerText = "--";
+    resultBox.classList.add('hidden');
+    document.getElementById('capture-controls').classList.remove('hidden');
+    document.getElementById('manual-plate').value = "";
+    dashboardPlaceholder.classList.remove('hidden');
+    dashboardContent.classList.add('hidden');
+}
+
+window.addEventListener('load', initCamera);
+</script>
+</body>
+</html>

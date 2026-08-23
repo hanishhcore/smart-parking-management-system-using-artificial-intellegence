@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Authentication - Campus Park Pro</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body style="display: flex; align-items: center; justify-content: center; height: 100vh;">
+<div class="mesh-bg"><div class="mesh-blob mesh-1"></div><div class="mesh-blob mesh-2"></div><div class="mesh-blob mesh-3"></div></div>
+
+<div class="glass-panel" style="max-width: 450px; width: 100%; text-align: center; animation: tableFadeIn 0.5s ease-out;">
+    <div style="margin-bottom: 2rem;">
+        <i class="fa-solid fa-shield-halved text-blue" style="font-size: 3rem; margin-bottom: 1rem;"></i>
+        <h2 style="font-size: 1.8rem; font-family: var(--font-display); font-weight: 800;">Command Center Verify</h2>
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">High-level clearance required.</p>
+    </div>
+
+    {% if error %}
+    <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: var(--accent-red); padding: 1rem; border-radius: 12px; margin-bottom: 1.5rem; font-size: 0.9rem;">
+        <i class="fa-solid fa-circle-exclamation"></i> {{ error }}
+    </div>
+    {% endif %}
+
+    <form method="POST" action="/login" style="display: flex; flex-direction: column; gap: 1.25rem;">
+        <div style="text-align: left;">
+            <label style="color: var(--text-secondary); font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Operator ID</label>
+            <div class="input-clean" style="margin-top: 5px;">
+                <i class="fa-solid fa-user text-secondary" style="margin-right: 10px;"></i>
+                <input type="text" name="username" placeholder="Enter ID" required style="background: transparent; border: none; color: #fff; width: 100%; outline: none;">
+            </div>
+        </div>
+        <div style="text-align: left;">
+            <label style="color: var(--text-secondary); font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Passphrase</label>
+            <div class="input-clean" style="margin-top: 5px;">
+                <i class="fa-solid fa-lock text-secondary" style="margin-right: 10px;"></i>
+                <input type="password" name="password" placeholder="••••••••" required style="background: transparent; border: none; color: #fff; width: 100%; outline: none;" autocomplete="off">
+            </div>
+        </div>
+        
+        <button type="submit" class="btn btn-primary" style="margin-top: 1rem; padding: 1rem; font-size: 1.1rem; width: 100%;">
+            <i class="fa-solid fa-fingerprint"></i> Authorize Access
+        </button>
+    </form>
+    
+    <div style="margin-top: 2rem;">
+        <a href="/" style="color: var(--text-secondary); text-decoration: none; font-size: 0.85rem; transition: color 0.3s;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='var(--text-secondary)'"><i class="fa-solid fa-arrow-left"></i> Return to Gateway</a>
+    </div>
+</div>
+
+</body>
+</html>
