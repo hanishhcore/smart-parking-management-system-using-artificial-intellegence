@@ -2,18 +2,20 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-3.0.0-000000?style=for-the-badge&logo=flask&logoColor=white)
+![Socket.IO](https://img.shields.io/badge/WebSockets-Socket.IO-black?style=for-the-badge&logo=socketdotio&logoColor=white)
 ![OpenCV](https://img.shields.io/badge/OpenCV-5.0.0-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)
 ![PyTesseract](https://img.shields.io/badge/OCR-PyTesseract-FF6F00?style=for-the-badge&logo=google&logoColor=white)
 ![SQLite3](https://img.shields.io/badge/Database-SQLite3-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 
-Campus Park Pro is an end-to-end **AI-Powered Automatic License Plate Recognition (ALPR/ANPR) & Multi-Tenant Parking Management Platform**. Engineered with **Flask**, **OpenCV**, **PyTesseract OCR**, and **Chart.js**, it automates vehicle entry authorization, slot allocation, QR-code pass issuance, contactless UPI payment calculation, and real-time telemetric analytics across high-density facilities.
+Campus Park Pro is an end-to-end **AI-Powered Automatic License Plate Recognition (ALPR/ANPR) & Multi-Tenant Parking Management Platform**. Engineered with **Flask**, **Flask-SocketIO**, **OpenCV**, **PyTesseract OCR**, and **Chart.js**, it automates vehicle entry authorization, slot allocation, QR-code pass issuance, contactless UPI payment calculation, and real-time telemetric analytics across high-density facilities.
 
 ---
 
 ## 🌟 Executive Summary & Key Highlights
 
 - **Computer Vision Gate Scanner**: Instant vehicle plate detection from live webcams or uploaded camera feeds using bilateral noise reduction and OCR whitelist filtering.
+- **⚡ Real-Time WebSockets (Socket.IO)**: Bi-directional persistent socket integration (`socketio.emit`) pushing zero-latency slot allocation and departure updates across all connected admin screens.
 - **Regex Auto-Correction Engine**: Custom pattern matching algorithms that automatically normalize OCR confusions for Indian registration standards (e.g., `O` $\rightarrow$ `0`, `I` $\rightarrow$ `1`, `Z` $\rightarrow$ `2`) ensuring 99%+ plate recognition reliability.
 - **Multi-Tenant Facility Controller**: Seamlessly handles multiple distinct hubs within a single unified control engine:
   - **SRM Campus**: Integrated faculty bypass (free entry via Excel sync) & VIP guest pre-booking.

@@ -10,9 +10,11 @@ import pandas as pd
 import re
 import csv
 from flask import Flask, render_template, request, jsonify, session, redirect, url_for, Response
+from flask_socketio import SocketIO, emit
 
 app = Flask(__name__)
 app.secret_key = 'campus_park_super_secret_key'
+socketio = SocketIO(app, cors_allowed_origins="*")
 
 # Auto-detect Tesseract OCR executable on Windows if installed
 tesseract_possible_paths = [
@@ -542,6 +544,19 @@ def assign_slot():
     qr_filename = f"static/ticket_{slot_id.replace('-','_')}.png"
     qr.save(qr_filename)
 
+    try:
+        socketio.emit('slot_updated', {
+            'facility_id': facility_id,
+            'slot_id': slot_id,
+            'status': 'occupied',
+            'vehicle': vehicle,
+            'user_name': user_name,
+            'designation': designation,
+            'is_ev': is_ev_slot
+        })
+    except Exception as e:
+        print(f"SocketIO emit warning: {e}")
+
     return jsonify({
         "status": "success",
         "slot": slot_id,
@@ -624,6 +639,15 @@ def exit_vehicle(slot_id):
 
     conn.commit()
     conn.close()
+
+    try:
+        socketio.emit('slot_updated', {
+            'facility_id': record['facility_id'],
+            'slot_id': slot_id,
+            'status': 'free'
+        })
+    except Exception as e:
+        print(f"SocketIO emit warning: {e}")
 
     return jsonify({
         "minutes": minutes,
@@ -811,4 +835,4 @@ def health_check():
         return jsonify({"status": "unhealthy", "error": str(e)}), 500
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    socketio.run(app, host="0.0.0.0", port=5000, debug=True, allow_unsafe_werkzeug=True)

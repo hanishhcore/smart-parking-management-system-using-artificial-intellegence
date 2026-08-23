@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="/static/style.css">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
 
     <style>
         .blueprint-grid {
@@ -730,8 +731,17 @@ function switchTab(tab) {
 }
 
 function exportData() {
-    window.location.href = `/api/export_records?facility=${facilityId}`;
+    window.location.href = `/api/export_records?facility=${currentFac}`;
 }
+
+const socket = io();
+socket.on('slot_updated', (data) => {
+    if (data.facility_id === currentFac) {
+        const msg = data.status === 'occupied' ? `Vehicle ${data.vehicle || ''} parked at Slot #${data.slot_id}` : `Slot #${data.slot_id} freed`;
+        showToast(`⚡ Real-Time Socket.IO: ${msg}`, 'success');
+        loadData();
+    }
+});
 
 window.onload = () => {
     loadData();

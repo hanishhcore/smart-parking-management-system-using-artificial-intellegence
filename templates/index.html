@@ -6,6 +6,7 @@
     <title>Scanner - Campus Park Pro</title>
     <link rel="stylesheet" href="/static/style.css">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
 </head>
 <body>
 <div class="mesh-bg"><div class="mesh-blob mesh-1"></div><div class="mesh-blob mesh-2"></div><div class="mesh-blob mesh-3"></div></div>
@@ -523,6 +524,13 @@ function resetScanner() {
     dashboardPlaceholder.classList.remove('hidden');
     dashboardContent.classList.add('hidden');
 }
+
+const socket = io();
+socket.on('slot_updated', (data) => {
+    if (data.facility_id === document.getElementById('terminal-selector').value) {
+        showToast(`⚡ Real-Time Telemetry: Slot #${data.slot_id} is now ${data.status.toUpperCase()}`, 'success');
+    }
+});
 
 window.addEventListener('load', initCamera);
 </script>
