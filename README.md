@@ -62,6 +62,35 @@ flowchart TD
 
 ---
 
+## 📁 Repository Structure
+
+```text
+campus-park-pro/
+├── .github/
+│   └── workflows/
+│       └── ci.yml               # Automated GitHub Actions CI workflow
+├── static/                      # Stylesheets & dynamic QR ticket passes
+│   ├── style.css                # Premium Glassmorphism UI design system
+│   └── parking_bg.png
+├── templates/                   # Frontend HTML View Templates
+│   ├── index.html               # Gate Identity Scanner & HUD
+│   ├── admin.html               # Administrative Command Center & Telemetry
+│   ├── customer.html            # Driver Self-Service Locator Portal
+│   └── login.html               # Secure Command Center Login
+├── tests/                       # Automated PyTest Unit Test Suite
+│   └── test_app.py              # Route, Health & Billing tests
+├── app.py                       # Main Flask Application Engine & API Routes
+├── faculty_list.xlsx            # Faculty Excel Registry template
+├── smart_parking.db             # Pre-seeded SQLite Database
+├── .gitignore                   # Workspace & build exclusions
+├── LICENSE                      # MIT Open Source License
+├── Procfile                     # Production Cloud WSGI Deployment configuration
+├── README.md                    # Project documentation & setup instructions
+└── requirements.txt             # Python dependencies manifest
+```
+
+---
+
 ## 📊 Feature Breakdown
 
 ### 1. 📷 Smart Gate LPR / ANPR Scanner
